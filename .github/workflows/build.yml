@@ -1,0 +1,21 @@
+name: Build APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      KEY_PASS: ${{ secrets.KEY_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: unzip -o AppLock.zip
+      - run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > AppLock/release.p12
+      - run: cd AppLock && gradle assembleRelease -PverCode=${{ github.run_number }} -Prepo=${{ github.repository }}
+      - run: gh release create "v$((${{ github.run_number }} + 10))" AppLock/app/build/outputs/apk/release/app-release.apk --title "AppLock" --notes "update"
+        env:
+          GH_TOKEN: ${{ github.token }}
